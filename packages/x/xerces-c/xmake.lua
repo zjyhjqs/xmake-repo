@@ -44,6 +44,7 @@ package("xerces-c")
     on_load(function (package)
         if package:config("transcoder") == "system_transcoder" then
             if package:is_plat("linux") then
+                -- Only the gnuiconv transcoder uses the iconv API.
                 package:add("deps", "libiconv", {system = true})
             elseif package:is_plat("windows", "mingw") then
                 package:add("syslinks", "advapi32")
@@ -52,15 +53,11 @@ package("xerces-c")
             else
                 raise("`system_transcoder` only support GNU iconv library, macOS APIs and Windows APIs!")
             end
-        elseif package:config("transcoder") == "iconv" then
-            package:add("deps", "libiconv", {system = false})
         elseif package:config("transcoder") == "icu" then
             package:add("deps", "icu4c")
         end
 
-        if package:config("message_loader") == "iconv" then
-            package:add("deps", "libiconv")
-        elseif package:config("message_loader") == "icu" then
+        if package:config("message_loader") == "icu" then
             package:add("deps", "icu4c")
         end
 
@@ -79,6 +76,7 @@ package("xerces-c")
     end)
 
     on_install("windows", "macosx", "linux", "android", function (package)
+        local packagedeps = {}
         local configs = {
             "-Dxmlch-type=" .. package:config("xmlch_type"),
             "-Dmutex-manager=" .. package:config("mutex_manager"),
@@ -91,6 +89,7 @@ package("xerces-c")
         if package:config("transcoder") == "system_transcoder" then
             if package:is_plat("linux") then
                 table.insert(configs, "-Dtranscoder=gnuiconv")
+                table.insert(packagedeps, "libiconv")
             elseif package:is_plat("windows", "mingw") then
                 table.insert(configs, "-Dtranscoder=windows")
             elseif package:is_plat("macosx") then
@@ -108,10 +107,6 @@ package("xerces-c")
             table.insert(configs, "-Dnetwork-accessor=" .. package:config("network_accessor"))
         end
 
-        local packagedeps = {}
-        if package:config("transcoder") == "iconv" or package:config("message_loader") == "iconv" then
-            table.insert(packagedeps, "libiconv")
-        end
         if package:config("transcoder") == "icu" or package:config("message_loader") == "icu" then
             table.insert(packagedeps, "icu4c")
             io.replace(
